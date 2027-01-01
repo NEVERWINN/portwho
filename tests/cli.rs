@@ -50,3 +50,16 @@ fn rejects_invalid_arguments() {
         assert_eq!(invoke(args).status.code(), Some(2));
     }
 }
+
+#[test]
+fn color_is_opt_in_for_pipes_and_never_changes_json() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port().to_string();
+    for mode in ["auto", "never", "always"] {
+        let result = invoke(&[&port, "--color", mode]);
+        assert!(result.status.success());
+        assert_eq!(result.stdout.contains(&27), mode == "always");
+    }
+    let json = invoke(&[&port, "--color", "always", "--json"]);
+    serde_json::from_slice::<Vec<Value>>(&json.stdout).unwrap();
+}

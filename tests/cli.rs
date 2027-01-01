@@ -11,6 +11,27 @@ fn invoke(args: &[&str]) -> Output {
         .unwrap()
 }
 
+#[test]
+fn pid_filter_selects_only_the_owner() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = server.local_addr().unwrap().port().to_string();
+    let result = invoke(&[
+        &port,
+        "-p",
+        "tcp",
+        "--pid",
+        &process::id().to_string(),
+        "-j",
+    ]);
+    assert!(result.status.success());
+    let rows: Vec<Value> = serde_json::from_slice(&result.stdout).unwrap();
+    assert!(!rows.is_empty() && rows.iter().all(|r| r["pid"] == process::id()));
+    let other = invoke(&[&port, "-p", "tcp", "--pid", "4294967295", "-j"]);
+    assert_eq!(other.status.code(), Some(1));
+    assert_eq!(String::from_utf8(other.stdout).unwrap().trim(), "[]");
+    assert_eq!(invoke(&["--pid", "abc"]).status.code(), Some(2));
+}
+
 fn verify(port: u16, proto: &str) {
     let output = invoke(&[&port.to_string(), "--protocol", proto, "--json"]);
     assert!(output.status.success(), "{output:?}");

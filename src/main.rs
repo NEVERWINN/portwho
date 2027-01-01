@@ -25,6 +25,9 @@ struct Args {
     /// List all ports explicitly
     #[arg(short, long, conflicts_with = "port")]
     all: bool,
+    /// Only show sockets owned by this process ID
+    #[arg(long)]
+    pid: Option<u32>,
     /// Restrict results to one protocol
     #[arg(short, long, value_enum)]
     protocol: Option<Protocol>,

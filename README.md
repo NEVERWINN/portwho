@@ -28,6 +28,8 @@ From a local checkout, use `cargo install --locked --path .`. For prebuilt binar
 
 ## Usage
 
+Use `portwho --pid 8420` to list sockets owned by a single process. Combine it with a port, protocol or watch mode, for example `portwho --pid 8420 -p tcp -w`. Sockets without a visible PID are excluded when filtering.
+
 | Command | Result |
 | --- | --- |
 | `portwho` or `portwho --all` | List TCP listeners and UDP bindings, ordered by local port |

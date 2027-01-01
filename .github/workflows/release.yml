@@ -1,0 +1,55 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update
+      - run: cargo +stable test --locked --release
+      - run: cargo +stable build --locked --release
+      - name: Package native binary
+        shell: bash
+        run: |
+          set -eu
+          target=$(rustc +stable -vV | awk '/^host:/ {print $2}')
+          name="portwho-$GITHUB_REF_NAME-$target"
+          mkdir dist
+          cp README.md LICENSE CHANGELOG.md dist/
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cp target/release/portwho.exe dist/
+            tar -a -cf "$name.zip" -C dist .
+          else
+            cp target/release/portwho dist/
+            tar -czf "$name.tar.gz" -C dist .
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portwho-${{ runner.os }}
+          path: |
+            portwho-*.zip
+            portwho-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum portwho-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes portwho-* SHA256SUMS

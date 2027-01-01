@@ -38,6 +38,8 @@ From a local checkout, use `cargo install --locked --path .`. For prebuilt binar
 
 Port numbers range from 1 to 65535. Use `--help` for the full option list.
 
+TCP labels appear in cyan and UDP labels in yellow on interactive terminals. The default`--color auto` respects `NO_COLOR` and `TERM=dumb`. Use `--color never` to disable colors or `--color always` to preserve them in a pipe. JSON stays plain.
+
 ### Scripting
 
 ```powershell

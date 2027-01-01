@@ -31,6 +31,9 @@ struct Args {
     /// Emit a JSON array per snapshot
     #[arg(short, long)]
     json: bool,
+    /// Color protocol labels in table output
+    #[arg(long, value_enum, default_value = "auto")]
+    color: clap::ColorChoice,
     /// Refresh every second until interrupted
     #[arg(short, long)]
     watch: bool,
@@ -45,7 +48,7 @@ fn display(value: Option<&str>) -> String {
         .collect()
 }
 
-fn table(out: &mut impl Write, rows: &[scan::Row], details: bool) -> io::Result<()> {
+fn table(out: &mut impl Write, rows: &[scan::Row], details: bool, color: bool) -> io::Result<()> {
     if rows.is_empty() {
         return writeln!(out, "No matching sockets.");
     }
@@ -61,6 +64,11 @@ fn table(out: &mut impl Write, rows: &[scan::Row], details: bool) -> io::Result<
         "PORT", "PROTO", "ADDRESS", "PID"
     )?;
     for r in rows {
+        let (start, end) = match (color, r.protocol) {
+            (true, Protocol::Tcp) => ("\x1b[36m", "\x1b[0m"),
+            (true, Protocol::Udp) => ("\x1b[33m", "\x1b[0m"),
+            _ => ("", ""),
+        };
         let proto = match r.protocol {
             Protocol::Tcp => "TCP",
             Protocol::Udp => "UDP",
@@ -68,7 +76,7 @@ fn table(out: &mut impl Write, rows: &[scan::Row], details: bool) -> io::Result<
         let pid = r.pid.map_or_else(|| "-".to_owned(), |p| p.to_string());
         writeln!(
             out,
-            "{:<5}  {proto:<5}  {:<width$}  {pid:>8}  {}",
+            "{:<5}  {start}{proto:<5}{end}  {:<width$}  {pid:>8}  {}",
             r.port,
             r.address.to_string(),
             display(r.process.as_deref())
@@ -89,6 +97,15 @@ fn table(out: &mut impl Write, rows: &[scan::Row], details: bool) -> io::Result<
 
 fn run(args: Args) -> Result<ExitCode, Box<dyn Error>> {
     let mut out = io::stdout().lock();
+    let color = match args.color {
+        clap::ColorChoice::Always => true,
+        clap::ColorChoice::Never => false,
+        clap::ColorChoice::Auto => {
+            out.is_terminal()
+                && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty())
+                && std::env::var("TERM").as_deref() != Ok("dumb")
+        }
+    };
     loop {
         let rows = scan::snapshot(&args)?;
         if args.json {
@@ -97,7 +114,7 @@ fn run(args: Args) -> Result<ExitCode, Box<dyn Error>> {
             if args.watch && out.is_terminal() {
                 write!(out, "\x1b[2J\x1b[H")?;
             }
-            table(&mut out, &rows, args.port.is_some())?;
+            table(&mut out, &rows, args.port.is_some(), color)?;
         }
         out.flush()?;
         if !args.watch {

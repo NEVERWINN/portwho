@@ -46,6 +46,9 @@ pub fn snapshot(args: &Args) -> Result<Vec<Row>, Box<dyn Error>> {
             endpoints.push((port, protocol, address, Some(pid)));
         }
     }
+    if let Some(pid) = args.pid {
+        endpoints.retain(|entry| entry.3 == Some(pid));
+    }
     endpoints.sort_unstable();
     endpoints.dedup();
     if endpoints.is_empty() {
